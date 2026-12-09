@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#070d24">
+<title>Glacius Snow</title>
+<meta name="claude:search" content="An interactive winter night scene: a Hogwarts-style castle under a full moon with falling snow on a canvas. A control panel changes flake shape, count, speed, wind, size, depth, sway, spin and colour and updates a copyable npm usage snippet. The cursor acts as a wand that sweeps the snow, with an optional Golden Snitch and owl flying past. Similar to a falling-snow npm package demo with a Harry Potter theme. The backdrop can be switched between three Hogwarts scenes or the viewer's own uploaded image.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Hanken+Grotesk:wght@400;500&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+/* Layout: full-bleed night scene (sky, moon, castle, snow canvas) fixed behind a two-column stage: title and install line left, "Cast the storm" panel right; stacks on phones. */
+:root{
+  --bg:#070d24;
+  --sky-top:#060b20;
+  --sky-mid:#0e1b45;
+  --sky-low:#1f3169;
+  --fg:#eef3ff;
+  --muted:#a3b3de;
+  --faint:#7384b4;
+  --line:rgba(190,208,255,.17);
+  --panel:rgba(12,22,56,.58);
+  --gold:#e9c47c;
+  --ink:#03071a;
+  --display:'Cormorant Garamond',Georgia,'Times New Roman',serif;
+  --body:'Hanken Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{min-height:100%}
+body{
+  margin:0;background:var(--bg);color:var(--fg);
+  font-family:var(--body);font-size:15px;line-height:1.5;
+  -webkit-font-smoothing:antialiased;overflow-x:hidden;
+}
+.sky{position:fixed;inset:0;z-index:0;background:linear-gradient(180deg,var(--sky-top) 0%,var(--sky-mid) 52%,var(--sky-low) 100%)}
+.moon{
+  position:fixed;z-index:1;top:calc(env(safe-area-inset-top,0px) + 9svh);left:50%;
+  width:clamp(84px,10vw,150px);aspect-ratio:1;border-radius:50%;
+  background:
+    radial-gradient(circle at 63% 28%,rgba(146,160,205,.30) 0 6%,transparent 7%),
+    radial-gradient(circle at 34% 62%,rgba(146,160,205,.24) 0 9%,transparent 10%),
+    radial-gradient(circle at 58% 70%,rgba(146,160,205,.18) 0 5%,transparent 6%),
+    radial-gradient(circle at 38% 34%,#fff 0%,#f3f6ff 48%,#d9e2fa 100%);
+  box-shadow:0 0 40px 10px rgba(210,225,255,.34),0 0 150px 60px rgba(150,180,255,.16);
+}
+.scene{position:fixed;z-index:1;left:0;bottom:0;width:100%;height:clamp(190px,40svh,430px);display:block;pointer-events:none}
+#snow{position:fixed;inset:0;z-index:2;width:100%;height:100%;pointer-events:none}
+.win{fill:#ffd27a;animation:flicker 4.5s ease-in-out infinite}
+@keyframes flicker{0%,100%{opacity:.95}45%{opacity:.55}50%{opacity:1}72%{opacity:.7}}
+.photo{position:fixed;inset:0;z-index:1;overflow:hidden;background:var(--bg)}
+.photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.photo .bl{filter:blur(28px) brightness(.75);transform:scale(1.15)}
+.photo::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(4,8,24,.78) 0%,rgba(4,8,24,.42) 55%,rgba(4,8,24,.12) 100%),linear-gradient(180deg,rgba(4,8,24,.35),rgba(4,8,24,0) 30%,rgba(4,8,24,.4))}
+@media (min-aspect-ratio:1/1){.photo.tall .mn{object-fit:contain}}
+body.photo-mode .moon,body.photo-mode .scene,body.photo-mode .sky{display:none}
+.scenes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.th{position:relative;overflow:hidden;aspect-ratio:1;padding:0;border:2px solid transparent;border-radius:10px;cursor:pointer;background-size:cover;background-position:center;color:var(--fg);font:inherit}
+.th span{position:absolute;left:0;right:0;bottom:0;padding:12px 2px 3px;background:linear-gradient(transparent,rgba(2,5,18,.88));font-size:10px;line-height:1.1;text-align:center}
+.th[aria-pressed="true"]{border-color:var(--gold)}
+.th.up{border:1px dashed rgba(190,208,255,.4);background-color:rgba(10,18,46,.5)}
+.th.up[aria-pressed="true"]{border:2px solid var(--gold)}
+.th.up span{background:none;top:50%;bottom:auto;padding:0;transform:translateY(-50%);font-size:10.5px;color:var(--muted)}
+.th.up[aria-pressed="true"] span{background:linear-gradient(transparent,rgba(2,5,18,.88));top:auto;bottom:0;transform:none;padding:12px 2px 3px;color:var(--fg)}
+
+.stage{
+  position:relative;z-index:3;max-width:1280px;margin:0 auto;min-height:100svh;
+  display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,420px);gap:clamp(24px,4vw,72px);align-items:center;
+  padding-block:clamp(28px,6vh,72px);
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+.hero{min-width:0}
+.eyebrow{margin:0 0 14px;font-size:11.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+h1{margin:0;font-family:var(--display);font-weight:300;font-size:clamp(68px,11.5vw,138px);line-height:.88;letter-spacing:-.01em;text-shadow:0 0 38px rgba(170,195,255,.25)}
+h1 span{display:block}
+h1 em{display:block;font-style:italic;font-weight:300;margin-left:.62em}
+.lede{margin:26px 0 22px;max-width:30em;color:var(--muted);font-size:16px}
+.install{display:inline-flex;max-width:100%;align-items:center;gap:12px;padding:10px 12px 10px 18px;border:1px solid var(--line);border-radius:999px;background:rgba(10,18,46,.5);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.install .prompt{color:var(--gold);font-family:var(--mono)}
+.install code{font-family:var(--mono);font-size:13.5px;overflow-x:auto;white-space:nowrap}
+.copy{font:inherit;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);background:rgba(233,196,124,.1);border:0;border-radius:999px;padding:6px 12px;cursor:pointer}
+.copy:hover{background:rgba(233,196,124,.2)}
+
+.panel{
+  min-width:0;padding:22px 22px 20px;border:1px solid var(--line);border-radius:18px;
+  background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  box-shadow:0 20px 60px rgba(2,6,22,.45);
+}
+.panel header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.panel h2{margin:0;font-family:var(--display);font-style:italic;font-weight:400;font-size:26px}
+.ghost{font:inherit;font-size:12px;color:var(--fg);background:transparent;border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer;white-space:nowrap}
+.ghost:hover{border-color:var(--gold);color:var(--gold)}
+.lab{font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--faint)}
+fieldset{border:0;margin:0 0 14px;padding:0;min-width:0}
+legend{padding:0;margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip,.tog{font:inherit;font-size:12.5px;color:var(--muted);background:transparent;border:1px solid var(--line);border-radius:999px;padding:6px 13px;cursor:pointer}
+.chip:hover,.tog:hover{color:var(--fg)}
+.chip[aria-pressed="true"],.tog[aria-pressed="true"]{color:var(--gold);border-color:rgba(233,196,124,.7);background:rgba(233,196,124,.1)}
+.sl{margin-bottom:10px}
+.sl .top{display:flex;justify-content:space-between;align-items:baseline}
+.sl output{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:22px;margin:0;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:2px;border-radius:2px;background:rgba(190,208,255,.28)}
+input[type=range]::-moz-range-track{height:2px;border-radius:2px;background:rgba(190,208,255,.28)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;margin-top:-6.5px;border-radius:50%;background:#fff;border:0;box-shadow:0 0 10px rgba(200,220,255,.8)}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:#fff;border:0;box-shadow:0 0 10px rgba(200,220,255,.8)}
+.row{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:14px 0}
+.row .lab{min-width:56px}
+.swatches,.togs{display:flex;flex-wrap:wrap;gap:8px}
+.sw{width:24px;height:24px;border-radius:50%;border:2px solid transparent;padding:0;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+.sw[aria-pressed="true"]{border-color:var(--bg);outline:2px solid var(--gold)}
+.code{margin-top:16px;border-radius:12px;background:rgba(3,7,24,.6);border:1px solid var(--line);min-width:0}
+.codehead{display:flex;justify-content:space-between;align-items:center;padding:8px 12px 0}
+.code pre{margin:0;padding:8px 14px 14px;overflow-x:auto;font-family:var(--mono);font-size:12px;line-height:1.6;color:#cfdbff}
+.code code .k{color:#e9c47c}.code code .s{color:#9fd8ff}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.stage{transition:opacity .45s ease}
+body.film .stage{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .45s ease,visibility 0s .45s}
+.taskbar{
+  position:fixed;z-index:5;left:50%;transform:translateX(-50%);
+  bottom:calc(env(safe-area-inset-bottom,0px) + 16px);
+  display:flex;gap:4px;padding:5px;border:1px solid var(--line);border-radius:999px;
+  background:rgba(8,14,38,.62);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  box-shadow:0 10px 30px rgba(2,6,22,.5);
+}
+.taskbar button{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:13px;color:var(--fg);background:transparent;border:0;border-radius:999px;padding:9px 16px;cursor:pointer;white-space:nowrap}
+.taskbar button:hover{background:rgba(190,208,255,.12)}
+.taskbar button[aria-pressed="true"]{color:var(--gold);background:rgba(233,196,124,.12)}
+.taskbar svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.hint{margin:12px 0 0;font-size:12px;color:var(--faint)}
+
+@media (max-width:860px){
+  .stage{grid-template-columns:minmax(0,1fr);padding-block-start:27svh;padding-block-end:calc(40svh + 24px)}
+  .moon{left:auto;right:12%}
+  h1{font-size:clamp(64px,22vw,110px)}
+}
+@media (prefers-reduced-motion:reduce){.win{animation:none}}
+</style>
+</head>
+<body>
+<div class="sky" aria-hidden="true"></div>
+<div class="moon" id="moon" aria-hidden="true"></div>
+<div class="photo" id="photo" hidden aria-hidden="true"><img class="bl" id="phBl" alt=""><img class="mn" id="phMn" alt=""></div>
+
+<svg class="scene" viewBox="0 0 1440 360" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <path d="M0 300 L120 252 L260 286 L420 222 L560 272 L720 238 L900 292 L1080 242 L1240 282 L1440 232 V360 H0Z" fill="#1a2a5c" opacity=".55"/>
+  <g fill="#050a1f">
+    <rect x="600" y="268" width="240" height="46"/>
+    <rect x="707" y="170" width="26" height="144"/><polygon points="705,171 720,126 735,171"/>
+    <rect x="650" y="215" width="20" height="99"/><polygon points="648,216 660,184 672,216"/>
+    <rect x="779" y="200" width="22" height="114"/><polygon points="777,201 790,158 803,201"/>
+    <rect x="601" y="240" width="18" height="74"/><polygon points="599,241 610,214 621,241"/>
+    <rect x="838" y="225" width="24" height="89"/><polygon points="836,226 850,188 864,226"/>
+    <rect x="752" y="244" width="14" height="70"/><polygon points="750,245 759,222 768,245"/>
+    <rect x="864" y="290" width="130" height="7"/>
+    <rect x="876" y="297" width="8" height="24"/><rect x="920" y="297" width="8" height="24"/><rect x="964" y="297" width="8" height="24"/>
+    <rect x="604" y="262" width="6" height="6"/><rect x="620" y="262" width="6" height="6"/><rect x="636" y="262" width="6" height="6"/>
+    <rect x="740" y="262" width="6" height="6"/><rect x="800" y="262" width="6" height="6"/><rect x="826" y="262" width="6" height="6"/>
+  </g>
+  <g id="wins"></g>
+  <path d="M380 360 V332 Q560 302 720 306 Q900 302 1100 334 V360Z" fill="#0a1433"/>
+  <g id="pines" fill="#03071a"></g>
+</svg>
+
+<canvas id="snow" aria-hidden="true"></canvas>
+
+<main class="stage">
+  <section class="hero">
+    <p class="eyebrow">An npm package for wizarding websites</p>
+    <h1><span>falling</span><em>snow</em></h1>
+    <p class="lede">Soft, enchanted snowfall over the castle for any website. One canvas, zero dependencies, about 4 KB gzipped. No wand required, though your cursor works as one.</p>
+    <div class="install">
+      <span class="prompt">$</span><code>npm install glacius-snow</code>
+      <button class="copy" id="copyInstall" type="button">Copy</button>
+    </div>
+  </section>
+
+  <aside class="panel" aria-labelledby="ptitle">
+    <header>
+      <h2 id="ptitle">Cast the storm</h2>
+      <button class="ghost" id="glacius" type="button">Cast Glacius</button>
+    </header>
+    <fieldset><legend class="lab">Scene</legend><div class="scenes" id="scenes"></div><input type="file" id="file" accept="image/*" hidden></fieldset>
+    <fieldset><legend class="lab">Flake</legend><div class="chips" id="chips"></div></fieldset>
+    <div id="sliders"></div>
+    <div class="row"><span class="lab">Colour</span><div class="swatches" id="swatches"></div></div>
+    <div class="row"><span class="lab">Magic</span><div class="togs" id="togs"></div></div>
+    <div class="code">
+      <div class="codehead"><span class="lab">Usage</span><button class="copy" id="copyCode" type="button">Copy code</button></div>
+      <pre><code id="code"></code></pre>
+    </div>
+    <p class="hint">Move your cursor or finger across the sky to sweep the flakes.</p>
+  </aside>
+</main>
+
+<nav class="taskbar" aria-label="Scene tools">
+  <button type="button" id="tbView" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+    <span id="tbViewLab">View</span>
+  </button>
+  <button type="button" id="tbAdd">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg>
+    <span>Add image</span>
+  </button>
+</nav>
+
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const small = innerWidth < 600;
+
+  /* ---------- settings ---------- */
+  const S = { count: small ? 240 : 420, flake: 'mixed', speed: 1, wind: .4, size: 1, depth: .8, sway: 1, spin: 1,
+              color: '#ffffff', wand: true, snitch: !reduce, owl: !reduce };
+
+  /* ---------- scenery ---------- */
+  const NS = 'http://www.w3.org/2000/svg';
+  const wins = [[715,184],[715,206],[711,232],[655,230],[655,252],[784,214],[790,236],[605,256],[844,240],[850,262],
+                [620,286],[690,290],[745,284],[802,290],[826,284],[757,262]];
+  const wg = $('#wins');
+  wins.forEach(([x, y], i) => {
+    const r = document.createElementNS(NS, 'rect');
+    r.setAttribute('x', x); r.setAttribute('y', y); r.setAttribute('width', 4); r.setAttribute('height', 6);
+    r.setAttribute('class', 'win'); r.style.animationDelay = (-(i * 1.37) % 4.5) + 's';
+    wg.appendChild(r);
+  });
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const pg = $('#pines');
+  for (let x = -10; x < 1450; x += 14 + rnd() * 14) {
+    const edge = Math.min(1, Math.abs(x - 720) / 600);
+    const h = 26 + (14 + 44 * edge) * rnd(), w = h * .46;
+    const p = document.createElementNS(NS, 'path');
+    const b = 362;
+    p.setAttribute('d', `M${x - w} ${b} L${x - w * .55} ${b - h * .45} L${x - w * .8} ${b - h * .45} L${x} ${b - h} L${x + w * .8} ${b - h * .45} L${x + w * .55} ${b - h * .45} L${x + w} ${b}Z`);
+    pg.appendChild(p);
+  }
+
+  /* ---------- flake sprites ---------- */
+  const SP = 64, sprites = {};
+  const hex = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+  const mk = draw => { const c = document.createElement('canvas'); c.width = c.height = SP; const g = c.getContext('2d'); g.translate(SP / 2, SP / 2); draw(g); return c; };
+  function buildSprites() {
+    const [cr, cg, cb] = hex(S.color), col = `rgb(${cr},${cg},${cb})`;
+    sprites.soft = mk(g => {
+      const gr = g.createRadialGradient(0, 0, 0, 0, 0, SP / 2);
+      gr.addColorStop(0, `rgba(${cr},${cg},${cb},1)`); gr.addColorStop(.4, `rgba(${cr},${cg},${cb},.7)`); gr.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
+      g.fillStyle = gr; g.beginPath(); g.arc(0, 0, SP / 2, 0, 6.2832); g.fill();
+    });
+    sprites.classic = mk(g => {
+      g.strokeStyle = col; g.lineCap = 'round'; g.lineWidth = 3.4;
+      for (let i = 0; i < 6; i++) { g.save(); g.rotate(i * Math.PI / 3); g.beginPath();
+        g.moveTo(0, 0); g.lineTo(0, -28); g.moveTo(0, -16); g.lineTo(-8, -24); g.moveTo(0, -16); g.lineTo(8, -24); g.stroke(); g.restore(); }
+    });
+    sprites.dendrite = mk(g => {
+      g.strokeStyle = col; g.lineCap = 'round'; g.lineWidth = 2.4;
+      for (let i = 0; i < 6; i++) { g.save(); g.rotate(i * Math.PI / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -29);
+        [[10, 10], [18, 8], [25, 5]].forEach(([y, l]) => { g.moveTo(0, -y); g.lineTo(-l * .75, -y - l * .75); g.moveTo(0, -y); g.lineTo(l * .75, -y - l * .75); });
+        g.stroke(); g.restore(); }
+    });
+    sprites.plate = mk(g => {
+      const hexPath = r => { g.beginPath(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); };
+      hexPath(26); g.fillStyle = `rgba(${cr},${cg},${cb},.38)`; g.fill(); g.strokeStyle = col; g.lineWidth = 2.6; g.stroke();
+      hexPath(13); g.lineWidth = 1.6; g.globalAlpha = .7; g.stroke();
+    });
+  }
+  const pickType = () => {
+    if (S.flake !== 'mixed') return S.flake;
+    const r = Math.random();
+    return r < .5 ? 'soft' : r < .68 ? 'classic' : r < .84 ? 'dendrite' : 'plate';
+  };
+
+  /* ---------- canvas ---------- */
+  const cvs = $('#snow'), ctx = cvs.getContext('2d');
+  let W = 0, H = 0, dpr = 1, moon = { x: 0, y: 0, r: 60 };
+  function resize() {
+    W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2);
+    cvs.width = Math.round(W * dpr); cvs.height = Math.round(H * dpr);
+    if (document.body.classList.contains('photo-mode')) moon = { x: W * .5, y: H * .2, r: 60 };
+    else { const r = $('#moon').getBoundingClientRect(); moon = { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2 }; }
+  }
+  addEventListener('resize', resize);
+
+  const F = [];
+  const mkFlake = init => ({ x: Math.random() * W, y: init ? Math.random() * H : -20, rz: Math.random(), ph: Math.random() * 6.28,
+    rot: Math.random() * 6.28, rv: (Math.random() - .5) * 1.6, t: pickType(), ox: 0, oy: 0, rs: .75 + Math.random() * .5 });
+  const setCount = n => { while (F.length < n) F.push(mkFlake(true)); if (F.length > n) F.length = n; };
+
+  /* wand */
+  let px = null, py = null; const sparks = [];
+  addEventListener('pointermove', e => {
+    px = e.clientX; py = e.clientY;
+    if (S.wand && sparks.length < 70) for (let i = 0; i < 2; i++) sparks.push({ x: px, y: py, vx: (Math.random() - .5) * 40, vy: -Math.random() * 30, life: 1 });
+  });
+  addEventListener('pointerup', e => { if (e.pointerType === 'touch') px = py = null; });
+  document.documentElement.addEventListener('mouseleave', () => { px = py = null; });
+
+  /* snitch + owl */
+  const trail = []; let owlStart = reduce ? Infinity : 5, owlT = null, boost = 0;
+  function drawSnitch(T) {
+    const x = W * (.5 + .4 * Math.sin(T * .31)) + Math.sin(T * 2.3) * 18;
+    const y = H * (.27 + .1 * Math.sin(T * .77 + 1)) + Math.sin(T * 3.1) * 10;
+    trail.push({ x, y }); if (trail.length > 26) trail.shift();
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    trail.forEach((p, i) => { const k = i / trail.length; ctx.globalAlpha = k * .4; ctx.fillStyle = '#ffd27a'; ctx.beginPath(); ctx.arc(p.x, p.y, 1 + k * 2.5, 0, 6.2832); ctx.fill(); });
+    ctx.restore();
+    const fl = Math.sin(T * 38) * .5 + .5;
+    ctx.save(); ctx.translate(x, y); ctx.globalAlpha = 1;
+    const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 16); glow.addColorStop(0, 'rgba(255,210,122,.55)'); glow.addColorStop(1, 'rgba(255,210,122,0)');
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, 0, 16, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = 'rgba(255,248,215,.85)';
+    [-1, 1].forEach(s => { ctx.save(); ctx.rotate(s * (.6 + fl * .8)); ctx.beginPath(); ctx.ellipse(0, -10, 2.6, 10, 0, 0, 6.2832); ctx.fill(); ctx.restore(); });
+    const ball = ctx.createRadialGradient(-1.5, -1.5, 0, 0, 0, 5.5); ball.addColorStop(0, '#fff3c4'); ball.addColorStop(1, '#d9a431');
+    ctx.fillStyle = ball; ctx.beginPath(); ctx.arc(0, 0, 5, 0, 6.2832); ctx.fill();
+    ctx.restore();
+  }
+  function drawOwl(x, y, T, s) {
+    const lift = Math.sin(T * 9) * 13;
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.globalAlpha = .92; ctx.fillStyle = document.body.classList.contains('photo-mode') ? '#f1f4ff' : '#02050f';
+    [-1, 1].forEach(d => { ctx.beginPath(); ctx.moveTo(d * 3, -5);
+      ctx.quadraticCurveTo(d * 14, lift - 9, d * 27, lift - 2); ctx.quadraticCurveTo(d * 15, lift + 6, d * 3, 6); ctx.closePath(); ctx.fill(); });
+    ctx.beginPath(); ctx.ellipse(0, 0, 5.5, 9, 0, 0, 6.2832); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -10, 5, 0, 6.2832); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-5, -12); ctx.lineTo(-3.5, -18); ctx.lineTo(-1, -14); ctx.moveTo(5, -12); ctx.lineTo(3.5, -18); ctx.lineTo(1, -14); ctx.fill();
+    ctx.fillStyle = '#f4d37a'; ctx.beginPath(); ctx.arc(-2, -10.5, 1, 0, 6.2832); ctx.arc(2, -10.5, 1, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = '#f2e6c4'; ctx.fillRect(-4.5, 9, 9, 6); ctx.fillStyle = '#a3262f'; ctx.beginPath(); ctx.arc(0, 12, 1.4, 0, 6.2832); ctx.fill();
+    ctx.restore();
+  }
+
+  let last = performance.now(), T = 0;
+  function frame(now) {
+    const dt = Math.min(.05, (now - last) / 1000); last = now; T += dt;
+    boost = Math.max(0, boost - dt / 3.5);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    const spdMul = 1 + boost * 2.5, wind = S.wind + boost * 3, R = 130;
+    for (let i = 0; i < F.length; i++) {
+      const f = F[i], z = .5 + (f.rz - .5) * S.depth;
+      f.y += (28 + z * 95) * S.speed * spdMul * f.rs * dt;
+      f.x += (wind * (18 + z * 55) + Math.sin(T * .7 + f.ph) * S.sway * 20 * (.4 + z)) * dt;
+      if (px !== null && S.wand) {
+        const dx = f.x - px, dy = f.y - py, d2 = dx * dx + dy * dy;
+        if (d2 < R * R && d2 > 1) { const d = Math.sqrt(d2), k = 1 - d / R; f.ox += dx / d * k * 900 * dt; f.oy += dy / d * k * 900 * dt; }
+      }
+      f.x += f.ox * dt; f.y += f.oy * dt; const dec = Math.exp(-2.2 * dt); f.ox *= dec; f.oy *= dec;
+      f.rot += f.rv * S.spin * dt;
+      if (f.y > H + 24) { f.y = -24; f.x = Math.random() * W; }
+      if (f.x > W + 24) f.x = -24; else if (f.x < -24) f.x = W + 24;
+      const d = (f.t === 'soft' ? 3 + z * 13 : 4 + z * 15) * S.size * f.rs;
+      const c = Math.cos(f.rot) * dpr, s = Math.sin(f.rot) * dpr;
+      ctx.globalAlpha = .35 + z * .65;
+      ctx.setTransform(c, s, -s, c, f.x * dpr, f.y * dpr);
+      ctx.drawImage(sprites[f.t], -d / 2, -d / 2, d, d);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalAlpha = 1;
+    if (S.wand) {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const p = sparks[i]; p.life -= dt * 1.6; if (p.life <= 0) { sparks.splice(i, 1); continue; }
+        p.x += p.vx * dt; p.y += p.vy * dt; ctx.globalAlpha = p.life; ctx.fillStyle = '#ffd98a';
+        ctx.beginPath(); ctx.arc(p.x, p.y, 1 + p.life * 2.2, 0, 6.2832); ctx.fill();
+      }
+      ctx.restore();
+    }
+    if (S.snitch) drawSnitch(T);
+    if (S.owl) {
+      if (owlT === null && T > owlStart) { owlT = 0; resize(); }
+      if (owlT !== null) {
+        owlT += dt; const u = owlT / 10;
+        if (u > 1) { owlT = null; owlStart = T + 30 + Math.random() * 15; }
+        else { const um = (moon.x + 40) / (W + 80);
+          drawOwl(-40 + u * (W + 80), moon.y - 6 + 22 * Math.sin((u - um) * 5), T, Math.max(.8, Math.min(1.4, W / 900))); }
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+
+  /* ---------- panel ---------- */
+  const flakes = [['mixed', 'Mixed'], ['classic', 'Classic'], ['dendrite', 'Dendrite'], ['plate', 'Plate'], ['soft', 'Soft']];
+  const sliders = [
+    ['count', 'Flakes', 40, 900, 10, v => v], ['speed', 'Speed', .2, 3, .05, v => v.toFixed(2) + 'x'],
+    ['wind', 'Wind', -3, 3, .1, v => (v > 0 ? '+' : '') + v.toFixed(1)], ['size', 'Size', .4, 2.5, .05, v => v.toFixed(2) + 'x'],
+    ['depth', 'Depth', 0, 1, .05, v => v.toFixed(2)], ['sway', 'Sway', 0, 3, .1, v => v.toFixed(1)], ['spin', 'Spin', 0, 3, .1, v => v.toFixed(1)]
+  ];
+  const colours = [['#ffffff', 'Frost'], ['#8fd3ff', 'Patronus blue'], ['#ffd27a', 'Galleon gold'], ['#7de0a5', 'Slytherin green']];
+  const togs = [['wand', 'Wand'], ['snitch', 'Golden Snitch'], ['owl', 'Owl post']];
+
+  /* scenes: the drawn castle, three photos, or the viewer's own image */
+  const scenes = [['castle', 'Castle', null], ['willow', 'Willow', 'willow.jpg'], ['arrival', 'Arrival', 'arrival.jpg'], ['express', 'Express', 'express.jpg']];
+  let scene = 'castle', customURL = null;
+  const scBox = $('#scenes'), ph = $('#photo'), phMn = $('#phMn');
+  phMn.onload = () => ph.classList.toggle('tall', phMn.naturalHeight > phMn.naturalWidth);
+  function setScene(id, url) {
+    scene = id; const on = id !== 'castle';
+    document.body.classList.toggle('photo-mode', on); ph.hidden = !on;
+    if (on) { $('#phBl').src = url; phMn.src = url; }
+    resize(); sync();
+  }
+  scenes.forEach(([id, label, url]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'th'; b.dataset.id = id;
+    b.style.backgroundImage = url ? `url(${url})` : 'linear-gradient(180deg,#060b20,#1f3169 80%,#0a1433 80%)';
+    b.innerHTML = `<span>${label}</span>`; b.setAttribute('aria-label', label + ' scene');
+    b.onclick = () => setScene(id, url); scBox.appendChild(b);
+  });
+  const up = document.createElement('button'); up.type = 'button'; up.className = 'th up'; up.dataset.id = 'custom'; up.innerHTML = '<span>+ Yours</span>'; up.setAttribute('aria-label', 'Use your own image');
+  up.onclick = () => { if (customURL && scene !== 'custom') setScene('custom', customURL); else $('#file').click(); };
+  up.ondblclick = () => $('#file').click();
+  scBox.appendChild(up);
+  $('#file').onchange = e => {
+    const f = e.target.files[0]; if (!f) return;
+    if (customURL) URL.revokeObjectURL(customURL);
+    customURL = URL.createObjectURL(f); up.style.backgroundImage = `url(${customURL})`; up.firstChild.textContent = 'Yours';
+    setScene('custom', customURL); e.target.value = '';
+  };
+
+  const chips = $('#chips');
+  flakes.forEach(([k, label]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = label; b.dataset.k = k;
+    b.onclick = () => { S.flake = k; F.forEach(f => f.t = pickType()); sync(); }; chips.appendChild(b);
+  });
+  const sl = $('#sliders');
+  sliders.forEach(([k, label, min, max, step, fmt]) => {
+    const w = document.createElement('div'); w.className = 'sl';
+    w.innerHTML = `<div class="top"><label class="lab" for="r-${k}">${label}</label><output id="o-${k}"></output></div><input type="range" id="r-${k}" min="${min}" max="${max}" step="${step}">`;
+    const inp = w.querySelector('input'); inp.value = S[k];
+    inp.oninput = () => { S[k] = +inp.value; if (k === 'count') setCount(S.count); sync(); };
+    sl.appendChild(w);
+  });
+  const sw = $('#swatches');
+  colours.forEach(([c, name]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'sw'; b.style.background = c; b.setAttribute('aria-label', name); b.title = name; b.dataset.c = c;
+    b.onclick = () => { S.color = c; buildSprites(); sync(); }; sw.appendChild(b);
+  });
+  const tg = $('#togs');
+  togs.forEach(([k, label]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'tog'; b.textContent = label; b.dataset.k = k;
+    b.onclick = () => { S[k] = !S[k]; if (k === 'owl' && S.owl && owlT === null) owlStart = Math.min(owlStart, T + 1); sync(); }; tg.appendChild(b);
+  });
+
+  const n2 = v => +v.toFixed(2);
+  function sync() {
+    chips.querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === S.flake));
+    scBox.querySelectorAll('.th').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === scene));
+    sw.querySelectorAll('.sw').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === S.color));
+    tg.querySelectorAll('.tog').forEach(b => b.setAttribute('aria-pressed', !!S[b.dataset.k]));
+    sliders.forEach(([k, , , , , fmt]) => { $('#o-' + k).textContent = fmt(S[k]); });
+    $('#code').innerHTML =
+`<span class="k">import</span> { Snowfall } <span class="k">from</span> <span class="s">'glacius-snow'</span>
+
+<span class="k">new</span> Snowfall({
+  count: ${S.count},
+  flake: <span class="s">'${S.flake}'</span>,
+  speed: ${n2(S.speed)},
+  wind: ${n2(S.wind)},
+  size: ${n2(S.size)},
+  depth: ${n2(S.depth)},
+  sway: ${n2(S.sway)},
+  spin: ${n2(S.spin)},
+  color: <span class="s">'${S.color}'</span>,
+  scene: <span class="s">'${scene}'</span>,
+  wand: ${S.wand},
+  snitch: ${S.snitch},
+  owl: ${S.owl}
+})`;
+  }
+
+  const copyText = async (text, btn, label) => {
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {}
+    if (!ok) { try { const r = document.createRange(); r.selectNodeContents(btn.dataset.sel === 'code' ? $('#code') : document.querySelector('.install code')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } catch (e) {} }
+    btn.textContent = ok ? 'Copied' : 'Press Ctrl+C'; setTimeout(() => { btn.textContent = label; }, 1600);
+  };
+  $('#copyInstall').onclick = e => copyText('npm install glacius-snow', e.currentTarget, 'Copy');
+  $('#copyCode').dataset.sel = 'code';
+  $('#copyCode').onclick = e => copyText($('#code').textContent, e.currentTarget, 'Copy code');
+  /* taskbar: View hides the panel and text for a clean look at the scene; Add opens the image picker */
+  const setView = on => {
+    document.body.classList.toggle('film', on);
+    $('#tbView').setAttribute('aria-pressed', on); $('#tbViewLab').textContent = on ? 'Show controls' : 'View';
+  };
+  $('#tbView').onclick = () => setView(!document.body.classList.contains('film'));
+  $('#tbAdd').onclick = () => { setView(false); $('#file').click(); };
+  addEventListener('keydown', e => { if (e.key === 'Escape') setView(false); });
+  $('#glacius').onclick = e => { boost = 1; const b = e.currentTarget; b.textContent = 'Glacius!'; setTimeout(() => { b.textContent = 'Cast Glacius'; }, 1400); };
+
+  buildSprites(); resize(); setCount(S.count); sync();
+  requestAnimationFrame(t => { last = t; frame(t); });
+})();
+</script>
+</body>
+</html>
